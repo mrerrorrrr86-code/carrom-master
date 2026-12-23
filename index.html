@@ -1,0 +1,442 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="description" content="CARROM MASTER - A realistic, free 2D Carrom Board Game with physics, Local 2 Player and Practice Mode." />
+  <title>CARROM MASTER</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="bg-decor" aria-hidden="true">
+    <div class="bg-glow bg-glow-1"></div>
+    <div class="bg-glow bg-glow-2"></div>
+    <div class="bg-vignette"></div>
+  </div>
+
+  <!-- HOME SCREEN -->
+  <section id="homeScreen" class="screen active" aria-label="Carrom Master Home Screen">
+    <div class="home-card">
+      <div class="brand-crest" aria-hidden="true">
+        <div class="crest-ring">
+          <div class="crest-coin crest-white"></div>
+          <div class="crest-coin crest-queen"></div>
+          <div class="crest-coin crest-black"></div>
+        </div>
+      </div>
+
+      <p class="brand-eyebrow">CLASSIC WOODEN BOARD EDITION</p>
+      <h1 class="brand-title">CARROM <span>MASTER</span></h1>
+      <p class="brand-subtitle">Realistic physics, authentic rules, smooth touch &amp; mouse play.</p>
+
+      <div class="mode-tabs" role="tablist" aria-label="Select Player Setup">
+        <button id="tabTwoPlayer" class="mode-tab active" type="button" role="tab" aria-selected="true">2 Players</button>
+        <button id="tabFourPlayer" class="mode-tab" type="button" role="tab" aria-selected="false">4 Players (2v2)</button>
+      </div>
+
+      <div class="name-inputs" id="nameInputs">
+        <div class="input-group">
+          <label for="p1NameInput">
+            <span class="coin-dot white"></span> <span id="p1InputLabel">Player 1 (White)</span>
+          </label>
+          <input id="p1NameInput" type="text" maxlength="16" placeholder="Player 1" value="Player 1" autocomplete="off" />
+        </div>
+        <div class="input-group">
+          <label for="p2NameInput">
+            <span class="coin-dot black"></span> <span id="p2InputLabel">Player 2 (Black)</span>
+          </label>
+          <input id="p2NameInput" type="text" maxlength="16" placeholder="Player 2" value="Player 2" autocomplete="off" />
+        </div>
+        <div class="input-group four-p-field" id="p3InputGroup" hidden>
+          <label for="p3NameInput">
+            <span class="coin-dot white"></span> Player 3 (Top • White)
+          </label>
+          <input id="p3NameInput" type="text" maxlength="16" placeholder="Player 3" value="Player 3" autocomplete="off" />
+        </div>
+        <div class="input-group four-p-field" id="p4InputGroup" hidden>
+          <label for="p4NameInput">
+            <span class="coin-dot black"></span> Player 4 (Left • Black)
+          </label>
+          <input id="p4NameInput" type="text" maxlength="16" placeholder="Player 4" value="Player 4" autocomplete="off" />
+        </div>
+      </div>
+
+      <div class="home-actions">
+        <button id="startTwoPlayerBtn" class="btn btn-primary" type="button">
+          <span class="btn-icon" aria-hidden="true">&#9654;</span>
+          Start Game (2 Player)
+        </button>
+        <button id="startFourPlayerBtn" class="btn btn-gold-outline" type="button">
+          <span class="btn-icon" aria-hidden="true">&#9733;</span>
+          Start Game (4 Player • 2v2)
+        </button>
+        <button id="startPracticeBtn" class="btn btn-secondary" type="button">
+          <span class="btn-icon" aria-hidden="true">&#9678;</span>
+          Practice Mode
+        </button>
+      </div>
+
+      <div class="home-footer-controls">
+        <button id="rulesToggleBtn" class="btn btn-ghost" type="button">Rules &amp; Controls</button>
+        <button id="homeSoundBtn" class="btn btn-ghost" type="button" aria-pressed="true">
+          <span class="sound-icon" aria-hidden="true">&#128266;</span>
+          <span class="sound-label">Sound: ON</span>
+        </button>
+      </div>
+    </div>
+  </section>
+
+  <!-- RULES MODAL -->
+  <div id="rulesModal" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="rulesTitle" hidden>
+    <div class="modal-card rules-card">
+      <div class="modal-header">
+        <h2 id="rulesTitle">Rules &amp; Controls</h2>
+        <button id="closeRulesBtn" class="icon-btn" type="button" aria-label="Close rules">&times;</button>
+      </div>
+      <div class="rules-grid">
+        <div class="rule-block">
+          <h3>Controls</h3>
+          <ul>
+            <li><strong>Slide Striker:</strong> Drag the gold slider below the board, tap your baseline, or use arrow keys (<code>&larr;</code>/<code>&rarr;</code> or <code>&uarr;</code>/<code>&darr;</code>).</li>
+            <li><strong>Aim &amp; Shoot:</strong> Click/touch the striker and pull back like a slingshot. Release to shoot!</li>
+            <li><strong>4-Player (2v2):</strong> P1 (Bottom) &amp; P3 (Top) play <strong>White</strong>; P2 (Right) &amp; P4 (Left) play <strong>Black</strong>.</li>
+          </ul>
+        </div>
+        <div class="rule-block">
+          <h3>Scoring &amp; Queen</h3>
+          <ul>
+            <li><strong>Own Coin:</strong> +10 points &amp; keep your turn.</li>
+            <li><strong>Queen (Red):</strong> +30 bonus, but must be <strong>covered</strong> by pocketing one of your own coins on the same shot or the very next turn.</li>
+            <li><strong>Opponent Coin:</strong> Counts for opponent &amp; ends turn (unless you also pocketed your own coin).</li>
+          </ul>
+        </div>
+        <div class="rule-block">
+          <h3>Fouls &amp; Winning</h3>
+          <ul>
+            <li><strong>Striker Pocketed:</strong> Foul! -10 points, one pocketed coin returns to center, and turn switches.</li>
+            <li><strong>Finish Queen First:</strong> You cannot clear your final coin while the Queen is still on the board.</li>
+            <li><strong>Win:</strong> Clear all of your coins after the Queen is covered. Remaining opponent coins add +10 each!</li>
+          </ul>
+        </div>
+      </div>
+      <div class="modal-actions">
+        <button id="gotItRulesBtn" class="btn btn-primary btn-sm" type="button">Got It</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- GAME SCREEN -->
+  <main id="gameScreen" class="screen" aria-label="Carrom Master Game Board">
+    <header class="top-bar">
+      <div class="top-left">
+        <button id="homeBtn" class="icon-btn" type="button" title="Home Screen" aria-label="Back to Home">
+          &#8962;
+        </button>
+        <div class="top-brand">
+          <span class="top-logo">CARROM <span>MASTER</span></span>
+          <span id="modeBadge" class="mode-badge">2 Player</span>
+        </div>
+      </div>
+
+      <div id="turnBanner" class="turn-banner" role="status" aria-live="polite">
+        <span class="turn-dot white" id="turnDot"></span>
+        <span id="turnText">Player 1's Turn</span>
+      </div>
+
+      <div class="top-controls">
+        <button id="soundBtn" class="icon-btn" type="button" title="Toggle Sound" aria-label="Toggle Sound" aria-pressed="true">
+          <span id="soundBtnIcon" aria-hidden="true">&#128266;</span>
+        </button>
+        <button id="pauseBtn" class="icon-btn" type="button" title="Pause Game" aria-label="Pause Game">
+          &#10074;&#10074;
+        </button>
+        <button id="restartBtn" class="icon-btn" type="button" title="Restart Match" aria-label="Restart Match">
+          &#8635;
+        </button>
+      </div>
+    </header>
+
+    <div class="game-layout">
+      <!-- PLAYER 1 PANEL -->
+      <aside id="p1Card" class="player-card active" aria-label="Player 1 Scoreboard">
+        <div class="player-card-header">
+          <div class="striker-badge p1-striker-badge" aria-hidden="true"></div>
+          <div class="player-meta">
+            <h2 id="p1NameDisplay" class="player-name">Player 1</h2>
+            <span id="p1RoleLabel" class="player-role">
+              <span class="coin-dot white"></span> White Coins
+            </span>
+          </div>
+          <span id="p1TurnPill" class="turn-pill">TURN</span>
+        </div>
+
+        <div class="score-row">
+          <div class="score-box">
+            <span class="stat-label">Score</span>
+            <strong id="p1Score" class="stat-value gold">0</strong>
+          </div>
+          <div class="score-box">
+            <span class="stat-label" id="p1LeftLabel">Left</span>
+            <strong id="p1Left" class="stat-value">9</strong>
+          </div>
+          <div class="score-box">
+            <span class="stat-label">Fouls</span>
+            <strong id="p1Fouls" class="stat-value danger-muted">0</strong>
+          </div>
+        </div>
+
+        <div class="tray-section">
+          <div class="tray-label">
+            <span>Pocketed</span>
+            <span id="p1QueenTag" class="queen-tag" hidden>QUEEN</span>
+          </div>
+          <div id="p1Tray" class="coin-tray" aria-label="Player 1 pocketed coins"></div>
+        </div>
+
+        <!-- 4-Player Team White Roster -->
+        <div id="whiteTeamRoster" class="team-roster" hidden>
+          <div id="chipSeat1" class="member-chip">
+            <span class="seat-badge">B</span>
+            <span class="member-name" id="seat1Name">Player 1</span>
+            <span class="member-turn">PLAY</span>
+          </div>
+          <div id="chipSeat3" class="member-chip">
+            <span class="seat-badge">T</span>
+            <span class="member-name" id="seat3Name">Player 3</span>
+            <span class="member-turn">PLAY</span>
+          </div>
+        </div>
+
+        <!-- Practice-only stats -->
+        <div id="practiceStats" class="practice-stats" hidden>
+          <div class="mini-stat">
+            <span>Shots</span>
+            <strong id="practiceShots">0</strong>
+          </div>
+          <div class="mini-stat">
+            <span>Accuracy</span>
+            <strong id="practiceAccuracy">0%</strong>
+          </div>
+          <div class="mini-stat">
+            <span>Best Streak</span>
+            <strong id="practiceStreak">0</strong>
+          </div>
+        </div>
+      </aside>
+
+      <!-- BOARD STAGE -->
+      <section class="board-stage" aria-label="Interactive Carrom Board">
+        <div class="board-frame-grid" id="boardFrameGrid">
+          <!-- TOP SLIDER (Player 2 in 2P / Player 3 in 4P) -->
+          <div class="slider-slot slot-top">
+            <div
+              id="sliderTop"
+              class="side-slider horizontal"
+              data-side="top"
+              role="slider"
+              tabindex="0"
+              aria-label="Top player striker slider"
+              aria-valuemin="0"
+              aria-valuemax="1000"
+              aria-valuenow="500"
+              aria-disabled="true"
+            >
+              <div class="side-slider-track"></div>
+              <div class="side-slider-thumb" id="thumbTop"></div>
+            </div>
+          </div>
+
+          <!-- LEFT SLIDER (Player 4 in 4P) -->
+          <div class="slider-slot slot-left">
+            <div
+              id="sliderLeft"
+              class="side-slider vertical"
+              data-side="left"
+              role="slider"
+              tabindex="0"
+              aria-label="Left player striker slider"
+              aria-valuemin="0"
+              aria-valuemax="1000"
+              aria-valuenow="500"
+              aria-disabled="true"
+            >
+              <div class="side-slider-track"></div>
+              <div class="side-slider-thumb" id="thumbLeft"></div>
+            </div>
+          </div>
+
+          <!-- CANVAS -->
+          <div class="canvas-wrapper" id="canvasWrapper">
+            <canvas id="carromCanvas" width="800" height="800" aria-label="2D Carrom Board Canvas"></canvas>
+            <div id="toastBanner" class="toast-banner" role="status" aria-live="assertive"></div>
+          </div>
+
+          <!-- RIGHT SLIDER (Player 2 in 4P) -->
+          <div class="slider-slot slot-right">
+            <div
+              id="sliderRight"
+              class="side-slider vertical"
+              data-side="right"
+              role="slider"
+              tabindex="0"
+              aria-label="Right player striker slider"
+              aria-valuemin="0"
+              aria-valuemax="1000"
+              aria-valuenow="500"
+              aria-disabled="true"
+            >
+              <div class="side-slider-track"></div>
+              <div class="side-slider-thumb" id="thumbRight"></div>
+            </div>
+          </div>
+
+          <!-- BOTTOM SLIDER (Player 1) -->
+          <div class="slider-slot slot-bottom">
+            <div
+              id="sliderBottom"
+              class="side-slider horizontal"
+              data-side="bottom"
+              role="slider"
+              tabindex="0"
+              aria-label="Bottom player striker slider"
+              aria-valuemin="0"
+              aria-valuemax="1000"
+              aria-valuenow="500"
+              aria-disabled="false"
+            >
+              <div class="side-slider-track"></div>
+              <div class="side-slider-thumb" id="thumbBottom"></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="control-hint" id="controlHint">
+          Slide your side bar to move striker &bull; Pull striker back to aim &amp; shoot
+        </div>
+      </section>
+
+      <!-- PLAYER 2 PANEL -->
+      <aside id="p2Card" class="player-card" aria-label="Player 2 Scoreboard">
+        <div class="player-card-header">
+          <div class="striker-badge p2-striker-badge" aria-hidden="true"></div>
+          <div class="player-meta">
+            <h2 id="p2NameDisplay" class="player-name">Player 2</h2>
+            <span id="p2RoleLabel" class="player-role">
+              <span class="coin-dot black"></span> Black Coins
+            </span>
+          </div>
+          <span id="p2TurnPill" class="turn-pill">TURN</span>
+        </div>
+
+        <div class="score-row">
+          <div class="score-box">
+            <span class="stat-label">Score</span>
+            <strong id="p2Score" class="stat-value gold">0</strong>
+          </div>
+          <div class="score-box">
+            <span class="stat-label">Left</span>
+            <strong id="p2Left" class="stat-value">9</strong>
+          </div>
+          <div class="score-box">
+            <span class="stat-label">Fouls</span>
+            <strong id="p2Fouls" class="stat-value danger-muted">0</strong>
+          </div>
+        </div>
+
+        <div class="tray-section">
+          <div class="tray-label">
+            <span>Pocketed</span>
+            <span id="p2QueenTag" class="queen-tag" hidden>QUEEN</span>
+          </div>
+          <div id="p2Tray" class="coin-tray" aria-label="Player 2 pocketed coins"></div>
+        </div>
+
+        <!-- 4-Player Team Black Roster -->
+        <div id="blackTeamRoster" class="team-roster" hidden>
+          <div id="chipSeat2" class="member-chip">
+            <span class="seat-badge">R</span>
+            <span class="member-name" id="seat2Name">Player 2</span>
+            <span class="member-turn">PLAY</span>
+          </div>
+          <div id="chipSeat4" class="member-chip">
+            <span class="seat-badge">L</span>
+            <span class="member-name" id="seat4Name">Player 4</span>
+            <span class="member-turn">PLAY</span>
+          </div>
+        </div>
+      </aside>
+
+      <!-- PRACTICE GUIDE PANEL (replaces P2 panel visually in Practice Mode) -->
+      <aside id="practicePanel" class="player-card practice-card" aria-label="Practice Mode Info" hidden>
+        <div class="player-card-header">
+          <div class="striker-badge queen-badge" aria-hidden="true"></div>
+          <div class="player-meta">
+            <h2 class="player-name">Practice Guide</h2>
+            <span class="player-role">Solo Free Play</span>
+          </div>
+        </div>
+        <div class="practice-status-list">
+          <div class="status-line">
+            <span>Coins Remaining</span>
+            <strong id="practiceRemaining">19</strong>
+          </div>
+          <div class="status-line">
+            <span>Queen Status</span>
+            <strong id="practiceQueenStatus" class="gold-text">On Board</strong>
+          </div>
+          <div class="status-line">
+            <span>Current Streak</span>
+            <strong id="practiceCurrentStreak">0</strong>
+          </div>
+          <div class="status-line">
+            <span>Turn Rule</span>
+            <strong>Continuous</strong>
+          </div>
+        </div>
+        <button id="practiceResetBtn" class="btn btn-secondary btn-sm full-width" type="button">
+          Re-Rack Board
+        </button>
+      </aside>
+    </div>
+
+    <!-- QUEEN STATUS STRIP -->
+    <div id="queenAlertBar" class="queen-alert-bar" hidden>
+      <span class="coin-dot queen"></span>
+      <span id="queenAlertText">Queen pocketed! Cover it with one of your coins on this shot!</span>
+    </div>
+  </main>
+
+  <!-- PAUSE MODAL -->
+  <div id="pauseModal" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="pauseTitle" hidden>
+    <div class="modal-card compact-card">
+      <div class="pause-emblem" aria-hidden="true">&#10074;&#10074;</div>
+      <h2 id="pauseTitle">Game Paused</h2>
+      <p class="modal-subtitle">Your board and scores are safely saved.</p>
+      <div class="modal-actions stacked">
+        <button id="resumeBtn" class="btn btn-primary" type="button">Resume Game</button>
+        <button id="pauseRestartBtn" class="btn btn-secondary" type="button">Restart Match</button>
+        <button id="pauseHomeBtn" class="btn btn-ghost" type="button">Back to Home</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- GAME OVER MODAL -->
+  <div id="gameOverModal" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="gameOverTitle" hidden>
+    <div class="modal-card gameover-card">
+      <div class="trophy-icon" aria-hidden="true">&#127942;</div>
+      <p id="winnerEyebrow" class="winner-eyebrow">MATCH COMPLETE</p>
+      <h2 id="gameOverTitle" class="winner-title">Player 1 Wins!</h2>
+      <p id="gameOverSubtitle" class="modal-subtitle">Cleared all coins after covering the Queen.</p>
+
+      <div id="finalScoreboard" class="final-scoreboard"></div>
+
+      <div class="modal-actions">
+        <button id="playAgainBtn" class="btn btn-primary" type="button">Play Again</button>
+        <button id="gameOverHomeBtn" class="btn btn-secondary" type="button">Home</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="script.js"></script>
+</body>
+</html>
