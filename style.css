@@ -1069,6 +1069,24 @@ input {
   text-align: center;
 }
 
+.credit-line {
+  margin-top: 14px;
+  font-size: 0.76rem;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: rgba(194, 170, 143, 0.72);
+  text-align: center;
+}
+
+.credit-line span {
+  color: var(--gold-light);
+  font-weight: 800;
+}
+
+.game-credit {
+  margin-top: 0;
+  font-size: 0.7rem;
+}
 /* QUEEN ALERT BAR */
 .queen-alert-bar {
   display: flex;
