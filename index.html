@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <meta name="description" content="CARROM MASTER - A realistic, free 2D Carrom Board Game with physics, Local 2 Player and Practice Mode." />
   <title>CARROM MASTER</title>
+  <script src="https://sdk.crazygames.com/crazygames-sdk-v3.js"></script>
   <link rel="stylesheet" href="style.css" />
 <!-- Google tag (gtag.js) -->
 <script async src="https://www.googletagmanager.com/gtag/js?id=G-PBHSPEYBNP"></script>
@@ -66,6 +67,15 @@
             <span class="coin-dot black"></span> Player 4 (Left • Black)
           </label>
           <input id="p4NameInput" type="text" maxlength="16" placeholder="Player 4" value="Player 4" autocomplete="off" />
+        </div>
+      </div>
+
+      <div class="ai-difficulty-row" role="group" aria-label="AI Difficulty Level">
+        <span class="ai-diff-label">AI Level</span>
+        <div class="ai-diff-pills">
+          <button id="aiEasyBtn" class="diff-pill" type="button" data-diff="easy">Easy</button>
+          <button id="aiMediumBtn" class="diff-pill active" type="button" data-diff="medium">Medium</button>
+          <button id="aiHardBtn" class="diff-pill" type="button" data-diff="hard">Hard</button>
         </div>
       </div>
 
