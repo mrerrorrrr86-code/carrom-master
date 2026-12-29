@@ -57,6 +57,7 @@
     constructor() {
       this.ctx = null;
       this.enabled = true;
+      this.platformMuted = false;
       try {
         const saved = localStorage.getItem('carrom_master_sound');
         if (saved === 'off') this.enabled = false;
@@ -67,8 +68,23 @@
       this.lastWallTime = 0;
     }
 
+    isAudioEnabled() {
+      return this.enabled && !this.platformMuted;
+    }
+
+    setPlatformMuted(muted) {
+      this.platformMuted = Boolean(muted);
+      if (this.ctx) {
+        if (this.platformMuted && this.ctx.state === 'running') {
+          this.ctx.suspend().catch(() => {});
+        } else if (!this.platformMuted && this.enabled && this.ctx.state === 'suspended') {
+          this.ctx.resume().catch(() => {});
+        }
+      }
+    }
+
     unlock() {
-      if (!this.enabled) return;
+      if (!this.isAudioEnabled()) return;
       if (!this.ctx) {
         const AudioCtx = window.AudioContext || window.webkitAudioContext;
         if (!AudioCtx) return;
@@ -94,7 +110,7 @@
     }
 
     playUiClick() {
-      if (!this.enabled || !this.ctx) return;
+      if (!this.isAudioEnabled() || !this.ctx) return;
       const now = this.ctx.currentTime;
       const osc = this.ctx.createOscillator();
       const gain = this.ctx.createGain();
@@ -110,7 +126,7 @@
     }
 
     playShoot(powerRatio) {
-      if (!this.enabled || !this.ctx) return;
+      if (!this.isAudioEnabled() || !this.ctx) return;
       const now = this.ctx.currentTime;
       const vol = 0.14 + powerRatio * 0.24;
 
@@ -150,7 +166,7 @@
     }
 
     playCoinHit(intensity) {
-      if (!this.enabled || !this.ctx) return;
+      if (!this.isAudioEnabled() || !this.ctx) return;
       const now = this.ctx.currentTime;
       if (now - this.lastClickTime < 0.018) return;
       this.lastClickTime = now;
@@ -181,7 +197,7 @@
     }
 
     playWallHit(intensity) {
-      if (!this.enabled || !this.ctx) return;
+      if (!this.isAudioEnabled() || !this.ctx) return;
       const now = this.ctx.currentTime;
       if (now - this.lastWallTime < 0.026) return;
       this.lastWallTime = now;
@@ -201,7 +217,7 @@
     }
 
     playPocket(isQueen = false) {
-      if (!this.enabled || !this.ctx) return;
+      if (!this.isAudioEnabled() || !this.ctx) return;
       const now = this.ctx.currentTime;
 
       // Hollow pocket drop clack
@@ -235,7 +251,7 @@
     }
 
     playFoul() {
-      if (!this.enabled || !this.ctx) return;
+      if (!this.isAudioEnabled() || !this.ctx) return;
       const now = this.ctx.currentTime;
       const freqs = [210, 155];
       freqs.forEach((freq, idx) => {
@@ -258,7 +274,7 @@
     }
 
     playWin() {
-      if (!this.enabled || !this.ctx) return;
+      if (!this.isAudioEnabled() || !this.ctx) return;
       const now = this.ctx.currentTime;
       const melody = [523.25, 659.25, 783.99, 1046.5, 1318.5];
       melody.forEach((freq, idx) => {
@@ -295,7 +311,11 @@
     p4InputGroup: document.getElementById('p4InputGroup'),
     startTwoPlayerBtn: document.getElementById('startTwoPlayerBtn'),
     startFourPlayerBtn: document.getElementById('startFourPlayerBtn'),
+    startAiBtn: document.getElementById('startAiBtn'),
     startPracticeBtn: document.getElementById('startPracticeBtn'),
+    aiEasyBtn: document.getElementById('aiEasyBtn'),
+    aiMediumBtn: document.getElementById('aiMediumBtn'),
+    aiHardBtn: document.getElementById('aiHardBtn'),
     rulesToggleBtn: document.getElementById('rulesToggleBtn'),
     homeSoundBtn: document.getElementById('homeSoundBtn'),
 
@@ -387,11 +407,60 @@
   const sound = new SoundEngine();
 
   // =========================================================
+  // CRAZYGAMES SDK v3 (safe on CrazyGames, localhost and Vercel)
+  // =========================================================
+  const crazyGames = {
+    ready: false,
+    environment: 'uninitialized',
+    gameplayActive: false,
+    setGameplayActive(active) {
+      const next = Boolean(active);
+      if (!this.ready || this.environment !== 'crazygames' || this.gameplayActive === next) return;
+      try {
+        if (next) window.CrazyGames.SDK.game.gameplayStart();
+        else window.CrazyGames.SDK.game.gameplayStop();
+        this.gameplayActive = next;
+      } catch (error) {
+        console.warn('CrazyGames gameplay event unavailable:', error);
+      }
+    }
+  };
+
+  async function initializeCrazyGamesSDK() {
+    if (!window.CrazyGames || !window.CrazyGames.SDK) return;
+    try {
+      await window.CrazyGames.SDK.init();
+      crazyGames.environment = window.CrazyGames.SDK.environment || 'disabled';
+      crazyGames.ready = crazyGames.environment === 'crazygames' || crazyGames.environment === 'local';
+
+      if (crazyGames.ready) {
+        const applySettings = (settings = {}) => {
+          sound.setPlatformMuted(Boolean(settings.muteAudio));
+        };
+        applySettings(window.CrazyGames.SDK.game.settings || {});
+        window.CrazyGames.SDK.game.addSettingsChangeListener(applySettings);
+        // If the player starts before SDK initialization finishes, report it now.
+        crazyGames.setGameplayActive(state.screen === 'game' && !state.paused && !state.gameOver);
+      }
+
+      // Menu is shown on startup, so gameplay begins only when a mode is selected.
+      console.info('CrazyGames SDK environment:', crazyGames.environment);
+    } catch (error) {
+      // SDK failure must never prevent the game from working on other hosts.
+      console.warn('CrazyGames SDK initialization skipped:', error);
+    }
+  }
+
+  initializeCrazyGamesSDK();
+
+  // =========================================================
   // GAME STATE
   // =========================================================
   const state = {
     screen: 'home', // 'home' | 'game'
-    mode: '2p',     // '2p' | '4p' | 'practice'
+    mode: '2p',     // '2p' | '4p' | 'ai' | 'practice'
+    aiDifficulty: 'medium', // 'easy' | 'medium' | 'hard'
+    aiTurn: null,   // { stage, timer, duration, startX, targetX, dirX, dirY, power }
     paused: false,
     gameOver: false,
     phase: 'aim',   // 'aim' | 'moving' | 'settling'
@@ -1118,9 +1187,18 @@
     }
   }
 
+  function isAiTurn() {
+    return state.mode === 'ai' && state.currentPlayer === 2 && !state.gameOver;
+  }
+
   function updateSideSlidersState() {
     const activeSide = getSeatConfig().side;
-    const canSlide = state.screen === 'game' && state.phase === 'aim' && !state.paused && !state.gameOver;
+    const canSlide =
+      state.screen === 'game' &&
+      state.phase === 'aim' &&
+      !state.paused &&
+      !state.gameOver &&
+      !isAiTurn();
     Object.keys(sideSliders).forEach((side) => {
       const isActive = canSlide && side === activeSide;
       const obj = sideSliders[side];
@@ -1156,6 +1234,7 @@
     state.mode = mode;
     state.screen = 'game';
     state.paused = false;
+    crazyGames.setGameplayActive(true);
     state.gameOver = false;
     state.phase = 'aim';
     state.currentPlayer = 1;
@@ -1186,7 +1265,7 @@
       hasQueen: false
     };
     state.players[2] = {
-      name: mode === '4p' ? 'Team Black' : p2Name,
+      name: mode === '4p' ? 'Team Black' : mode === 'ai' ? `AI Bot (${capitalize(state.aiDifficulty)})` : p2Name,
       color: 'black',
       score: 0,
       pocketed: [],
@@ -1195,6 +1274,8 @@
       bonusPoints: 0,
       hasQueen: false
     };
+
+    state.aiTurn = null;
 
     state.practice = {
       shots: 0,
@@ -1248,6 +1329,16 @@
       dom.seat2Name.textContent = p2Name;
       dom.seat3Name.textContent = p3Name;
       dom.seat4Name.textContent = p4Name;
+    } else if (mode === 'ai') {
+      dom.modeBadge.textContent = `vs AI (${capitalize(state.aiDifficulty)})`;
+      dom.p1RoleLabel.innerHTML = '<span class="coin-dot white"></span> You (White)';
+      dom.p2RoleLabel.innerHTML = '<span class="coin-dot black"></span> Computer (Black)';
+      dom.p1LeftLabel.textContent = 'Left';
+      dom.p2Card.hidden = false;
+      dom.practicePanel.hidden = true;
+      dom.practiceStats.hidden = true;
+      dom.whiteTeamRoster.hidden = true;
+      dom.blackTeamRoster.hidden = true;
     } else {
       dom.modeBadge.textContent = 'Local 2 Player';
       dom.p1RoleLabel.innerHTML = '<span class="coin-dot white"></span> White Coins';
@@ -1277,7 +1368,9 @@
     sound.playUiClick();
     state.paused = false;
     state.aim.active = false;
+    state.aiTurn = null;
     state.screen = 'home';
+    crazyGames.setGameplayActive(false);
     dom.pauseModal.hidden = true;
     dom.gameOverModal.hidden = true;
     dom.gameScreen.classList.remove('active');
@@ -1289,6 +1382,7 @@
     if (state.screen !== 'game' || state.gameOver) return;
     sound.playUiClick();
     state.paused = !state.paused;
+    crazyGames.setGameplayActive(!state.paused);
     state.aim.active = false;
     dom.pauseModal.hidden = !state.paused;
     updateSideSlidersState();
@@ -1368,6 +1462,7 @@
   }
 
   function resolveTurn() {
+    state.aiTurn = null;
     const rec = state.turnRecord;
     if (!rec) {
       state.phase = 'aim';
@@ -1599,6 +1694,274 @@
     } else if (!keepTurn) {
       showToast(nextLabel);
     }
+
+    scheduleAiTurnIfNeeded();
+  }
+
+  // =========================================================
+  // AI OPPONENT ENGINE (Easy / Medium / Hard)
+  // =========================================================
+  function capitalize(str) {
+    return str ? str.charAt(0).toUpperCase() + str.slice(1) : '';
+  }
+
+  function pointToSegmentDist(px, py, x1, y1, x2, y2) {
+    const dx = x2 - x1;
+    const dy = y2 - y1;
+    const lenSq = dx * dx + dy * dy;
+    if (lenSq < 0.0001) return Math.hypot(px - x1, py - y1);
+    let t = ((px - x1) * dx + (py - y1) * dy) / lenSq;
+    t = Math.max(0, Math.min(1, t));
+    return Math.hypot(px - (x1 + t * dx), py - (y1 + t * dy));
+  }
+
+  function countPathBlockers(x1, y1, x2, y2, radius, ignoreIds) {
+    const coins = getActiveCoins();
+    let blockers = 0;
+    for (let i = 0; i < coins.length; i++) {
+      const c = coins[i];
+      if (ignoreIds.includes(c.id)) continue;
+      const dist = pointToSegmentDist(c.x, c.y, x1, y1, x2, y2);
+      if (dist < radius + c.r - 1.2) blockers++;
+    }
+    return blockers;
+  }
+
+  function computeAiShot() {
+    const diff = state.aiDifficulty;
+    const jitterAngle = diff === 'hard' ? 0.015 : diff === 'medium' ? 0.05 : 0.135;
+    const powerVariance = diff === 'hard' ? 0.04 : diff === 'medium' ? 0.09 : 0.16;
+
+    const coins = getActiveCoins();
+    const blackCoins = coins.filter((c) => c.type === 'black');
+    const queenCoin = coins.find((c) => c.type === 'queen');
+    const mustCoverQueen = state.queenState === 'pending_cover' && state.queenPendingPlayer === 2;
+
+    // Candidate target coins
+    const targets = [];
+    if (mustCoverQueen) {
+      blackCoins.forEach((c) => targets.push({ coin: c, priority: 1.5 }));
+    } else {
+      blackCoins.forEach((c) => targets.push({ coin: c, priority: 1.0 }));
+      if (queenCoin && state.queenState === 'board') {
+        // High priority when Queen is available (especially near end of game)
+        targets.push({ coin: queenCoin, priority: blackCoins.length <= 2 ? 1.85 : 1.32 });
+      }
+    }
+
+    const strikerY = P2_BASELINE_Y;
+    const sampleXs = [];
+    for (let x = BASELINE_MIN_X + 8; x <= BASELINE_MAX_X - 8; x += 28) {
+      if (!collidesAny(x, strikerY, STRIKER_R + 1, coins)) {
+        sampleXs.push(x);
+      }
+    }
+    if (sampleXs.length === 0) {
+      sampleXs.push(findClearBaselinePos(CENTER, getSeatConfig(2)));
+    }
+
+    let bestShot = null;
+    let bestScore = -Infinity;
+
+    // 1. Evaluate clean ghost-ball pocket cuts
+    for (const target of targets) {
+      const c = target.coin;
+      for (const pocket of POCKETS) {
+        const cpx = pocket.x - c.x;
+        const cpy = pocket.y - c.y;
+        const cpDist = Math.hypot(cpx, cpy);
+        if (cpDist < 10) continue;
+
+        const ux = cpx / cpDist;
+        const uy = cpy / cpDist;
+
+        // Ideal striker center at impact
+        const gx = c.x - ux * (STRIKER_R + c.r);
+        const gy = c.y - uy * (STRIKER_R + c.r);
+
+        // Skip if ghost point sits outside playing surface
+        if (gx < PLAY_MIN + STRIKER_R || gx > PLAY_MAX - STRIKER_R) continue;
+        if (gy < PLAY_MIN + STRIKER_R || gy > PLAY_MAX - STRIKER_R) continue;
+
+        const coinBlockers = countPathBlockers(c.x, c.y, pocket.x, pocket.y, c.r, [c.id]);
+        if (coinBlockers > (diff === 'easy' ? 1 : 0)) continue;
+
+        for (const sx of sampleXs) {
+          const sgx = gx - sx;
+          const sgy = gy - strikerY;
+          const sgDist = Math.hypot(sgx, sgy);
+          if (sgDist < 24) continue;
+
+          const dirX = sgx / sgDist;
+          const dirY = sgy / sgDist;
+
+          // Ensure striker hits coin forward toward pocket (avoid thin/back cuts)
+          const cutDot = dirX * ux + dirY * uy;
+          if (cutDot < 0.36) continue;
+
+          const strikerBlockers = countPathBlockers(sx, strikerY, gx, gy, STRIKER_R, [c.id]);
+          if (strikerBlockers > 0) continue;
+
+          // Avoid straight self-foul lines toward pockets
+          let foulRisk = 0;
+          for (const fp of POCKETS) {
+            const pDist = pointToSegmentDist(fp.x, fp.y, sx, strikerY, sx + dirX * 900, strikerY + dirY * 900);
+            if (pDist < POCKET_RADIUS * 0.92 && fp.y > strikerY) {
+              foulRisk += 0.35;
+            }
+          }
+
+          const totalDist = sgDist + cpDist * 1.15;
+          const baseScore =
+            target.priority * 100 +
+            cutDot * 65 -
+            totalDist * 0.08 -
+            coinBlockers * 48 -
+            foulRisk * 40;
+
+          if (baseScore > bestScore) {
+            bestScore = baseScore;
+            const idealPower = Math.max(0.22, Math.min(0.92, (0.2 + totalDist / 940) / Math.max(0.58, cutDot)));
+            bestShot = {
+              targetX: sx,
+              dirX,
+              dirY,
+              power: idealPower
+            };
+          }
+        }
+      }
+    }
+
+    // 2. Fallback: direct hit on closest legal target coin (e.g., break or crowded board)
+    if (!bestShot && targets.length > 0) {
+      let bestFallback = -Infinity;
+      for (const target of targets) {
+        const c = target.coin;
+        for (const sx of sampleXs) {
+          const dx = c.x - sx;
+          const dy = c.y - strikerY;
+          const dist = Math.hypot(dx, dy);
+          if (dist < 28) continue;
+          const blockers = countPathBlockers(sx, strikerY, c.x, c.y, STRIKER_R * 0.85, [c.id]);
+          const sc = target.priority * 50 - dist * 0.08 - blockers * 22;
+          if (sc > bestFallback) {
+            bestFallback = sc;
+            bestShot = {
+              targetX: sx,
+              dirX: dx / dist,
+              dirY: dy / dist,
+              power: Math.max(0.42, Math.min(0.86, 0.38 + dist / 950))
+            };
+          }
+        }
+      }
+    }
+
+    if (!bestShot) {
+      bestShot = {
+        targetX: sampleXs[Math.floor(sampleXs.length / 2)],
+        dirX: 0,
+        dirY: 1,
+        power: 0.72
+      };
+    }
+
+    // Apply calibrated difficulty imperfection
+    const angle = Math.atan2(bestShot.dirY, bestShot.dirX) + (Math.random() * 2 - 1) * jitterAngle;
+    const power = Math.max(
+      0.18,
+      Math.min(0.96, bestShot.power + (Math.random() * 2 - 1) * powerVariance)
+    );
+
+    return {
+      targetX: Math.max(BASELINE_MIN_X, Math.min(BASELINE_MAX_X, bestShot.targetX)),
+      dirX: Math.cos(angle),
+      dirY: Math.sin(angle),
+      power
+    };
+  }
+
+  function scheduleAiTurnIfNeeded() {
+    if (!isAiTurn() || state.phase !== 'aim' || state.gameOver) {
+      state.aiTurn = null;
+      return;
+    }
+    const s = getActiveStriker();
+    state.aiTurn = {
+      stage: 'think',
+      timer: 0,
+      duration: 0.55,
+      startX: s.x,
+      targetX: s.x,
+      dirX: 0,
+      dirY: 1,
+      power: 0.5
+    };
+    updateSideSlidersState();
+  }
+
+  function updateAiTurn(dt) {
+    if (!state.aiTurn || !isAiTurn() || state.phase !== 'aim' || state.paused || state.gameOver) {
+      return;
+    }
+
+    const ai = state.aiTurn;
+    const s = getActiveStriker();
+    ai.timer += dt;
+
+    if (ai.stage === 'think') {
+      if (ai.timer >= ai.duration) {
+        const plan = computeAiShot();
+        ai.startX = s.x;
+        ai.targetX = plan.targetX;
+        ai.dirX = plan.dirX;
+        ai.dirY = plan.dirY;
+        ai.power = plan.power;
+        ai.stage = 'slide';
+        ai.timer = 0;
+        ai.duration = Math.max(0.28, Math.min(0.7, Math.abs(ai.targetX - ai.startX) / 420));
+      }
+      return;
+    }
+
+    if (ai.stage === 'slide') {
+      const t = Math.min(1, ai.timer / ai.duration);
+      const eased = 1 - Math.pow(1 - t, 3);
+      s.x = ai.startX + (ai.targetX - ai.startX) * eased;
+      s.y = P2_BASELINE_Y;
+      updateOverlapState();
+      syncSliderFromStriker();
+
+      if (t >= 1) {
+        ai.stage = 'aim';
+        ai.timer = 0;
+        ai.duration = 0.52;
+        const pullDist = MIN_PULL + ai.power * (MAX_PULL - MIN_PULL);
+        state.aim.active = true;
+        state.aim.valid = true;
+        state.aim.dirX = ai.dirX;
+        state.aim.dirY = ai.dirY;
+        state.aim.power = ai.power;
+        state.aim.pullX = -ai.dirX * pullDist;
+        state.aim.pullY = -ai.dirY * pullDist;
+      }
+      return;
+    }
+
+    if (ai.stage === 'aim') {
+      if (ai.timer >= ai.duration) {
+        const shotValid = !state.activeStrikerOverlap;
+        if (!shotValid) {
+          const safeX = findClearBaselinePos(ai.targetX, getSeatConfig(2));
+          s.x = safeX;
+          updateOverlapState();
+          syncSliderFromStriker();
+        }
+        state.aiTurn = null;
+        fireStriker();
+      }
+    }
   }
 
   function syncPlayersFromBoard() {
@@ -1612,6 +1975,7 @@
 
   function finishTwoPlayerGame(winnerId, loserCoinsRemaining) {
     state.gameOver = true;
+    crazyGames.setGameplayActive(false);
     state.phase = 'aim';
     updateSideSlidersState();
 
@@ -1672,6 +2036,7 @@
 
   function finishPracticeGame() {
     state.gameOver = true;
+    crazyGames.setGameplayActive(false);
     state.phase = 'aim';
     updateSideSlidersState();
     recalculateScores();
@@ -2624,7 +2989,7 @@
 
   dom.canvas.addEventListener('pointerdown', (ev) => {
     sound.unlock();
-    if (state.screen !== 'game' || state.phase !== 'aim' || state.paused || state.gameOver) return;
+    if (state.screen !== 'game' || state.phase !== 'aim' || state.paused || state.gameOver || isAiTurn()) return;
 
     const pt = getCanvasCoords(ev);
     const striker = getActiveStriker();
@@ -2753,7 +3118,7 @@
 
     el.addEventListener('pointerdown', (ev) => {
       sound.unlock();
-      if (state.phase !== 'aim' || state.paused || state.gameOver) return;
+      if (state.phase !== 'aim' || state.paused || state.gameOver || isAiTurn()) return;
       if (getSeatConfig().side !== side) return;
       draggingPointerId = ev.pointerId;
       el.classList.add('dragging');
@@ -2805,7 +3170,7 @@
       return;
     }
 
-    if (state.phase === 'aim' && !state.paused && !state.gameOver) {
+    if (state.phase === 'aim' && !state.paused && !state.gameOver && !isAiTurn()) {
       const step = ev.shiftKey ? 24 : 10;
       const cfg = getSeatConfig();
       const currentPos = cfg.axis === 'x' ? getActiveStriker().x : getActiveStriker().y;
@@ -2851,9 +3216,24 @@
   dom.tabTwoPlayer.addEventListener('click', () => setHomePlayerCount(2));
   dom.tabFourPlayer.addEventListener('click', () => setHomePlayerCount(4));
 
+  // AI difficulty pills
+  const diffButtons = [dom.aiEasyBtn, dom.aiMediumBtn, dom.aiHardBtn];
+  function setAiDifficulty(diff) {
+    sound.unlock();
+    sound.playUiClick();
+    state.aiDifficulty = diff;
+    diffButtons.forEach((btn) => {
+      btn.classList.toggle('active', btn.dataset.diff === diff);
+    });
+  }
+  dom.aiEasyBtn.addEventListener('click', () => setAiDifficulty('easy'));
+  dom.aiMediumBtn.addEventListener('click', () => setAiDifficulty('medium'));
+  dom.aiHardBtn.addEventListener('click', () => setAiDifficulty('hard'));
+
   // UI Buttons
   dom.startTwoPlayerBtn.addEventListener('click', () => startGame('2p'));
   dom.startFourPlayerBtn.addEventListener('click', () => startGame('4p'));
+  dom.startAiBtn.addEventListener('click', () => startGame('ai'));
   dom.startPracticeBtn.addEventListener('click', () => startGame('practice'));
   dom.homeBtn.addEventListener('click', goHome);
   dom.pauseHomeBtn.addEventListener('click', goHome);
@@ -2912,6 +3292,7 @@
     const dt = Math.min(0.05, Math.max(0, rawDt));
 
     if (state.screen === 'game' && !state.paused) {
+      updateAiTurn(dt);
       state.accumulator += dt;
       while (state.accumulator >= FIXED_DT) {
         stepPhysics(FIXED_DT);
